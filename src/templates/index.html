@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trợ lý AI phân tích biên bản cuộc họp, trích xuất quyết định và đồng bộ công việc.">
+  <title>MinuteAI · Trợ lý biên bản cuộc họp</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy-950: #071427;
+      --navy-900: #0b1f3a;
+      --navy-800: #15345c;
+      --blue-600: #2563eb;
+      --blue-500: #3b82f6;
+      --cyan-400: #22d3ee;
+      --ink: #14213d;
+      --muted: #64748b;
+      --muted-light: #94a3b8;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --line: #e2e8f0;
+      --success: #087f5b;
+      --success-soft: #e8f8f1;
+      --warning: #a35d00;
+      --warning-soft: #fff5df;
+      --danger: #b42318;
+      --danger-soft: #fff1f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+      --shadow-lg: 0 24px 60px rgba(15, 23, 42, .10);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(59, 130, 246, .10), transparent 28rem),
+        radial-gradient(circle at 95% 14%, rgba(34, 211, 238, .08), transparent 24rem),
+        #f4f7fb;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid rgba(59, 130, 246, .24);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid rgba(226, 232, 240, .9);
+      background: rgba(255, 255, 255, .84);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      width: min(1220px, calc(100% - 40px));
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--navy-950);
+      font-weight: 800;
+      letter-spacing: -.02em;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      color: #fff;
+      background: linear-gradient(145deg, var(--navy-900), var(--blue-600));
+      box-shadow: 0 8px 18px rgba(37, 99, 235, .24);
+      font-size: 14px;
+    }
+
+    .brand span:last-child { font-size: 17px; }
+    .brand small { color: var(--blue-600); font-size: inherit; }
+
+    .system-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border: 1px solid #d5e9df;
+      border-radius: 999px;
+      color: #176b4e;
+      background: #f1fbf6;
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #20b87a;
+      box-shadow: 0 0 0 4px rgba(32, 184, 122, .12);
+    }
+
+    .shell {
+      width: min(1220px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 54px 0 72px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr);
+      align-items: end;
+      gap: 42px;
+      margin-bottom: 30px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 16px;
+      color: var(--blue-600);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 28px;
+      height: 2px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--blue-600), var(--cyan-400));
+    }
+
+    h1 {
+      max-width: 780px;
+      margin: 0;
+      color: var(--navy-950);
+      font-size: clamp(38px, 5.1vw, 64px);
+      line-height: 1.02;
+      letter-spacing: -.055em;
+    }
+
+    .lead {
+      max-width: 720px;
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.7;
+    }
+
+    .hero-meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .68);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .meta-item {
+      min-width: 0;
+      padding: 13px 14px;
+      border-right: 1px solid var(--line);
+    }
+
+    .meta-item:last-child { border-right: 0; }
+    .meta-item span { display: block; color: var(--muted-light); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .meta-item strong { display: block; overflow: hidden; margin-top: 5px; color: var(--navy-800); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(7, auto);
+      align-items: center;
+      justify-content: start;
+      gap: 8px;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(255, 255, 255, .78);
+      color: #475569;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .pipeline-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pipeline-step i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--blue-500);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, .10);
+    }
+
+    .pipeline-arrow { color: #b0bac9; font-size: 16px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(300px, .72fr) minmax(0, 1.55fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      border: 1px solid rgba(218, 226, 237, .95);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .96);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .form-card {
+      position: sticky;
+      top: 88px;
+      overflow: hidden;
+    }
+
+    .form-head {
+      padding: 24px 24px 19px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(135deg, #fbfdff, #f3f7ff);
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .section-number {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--navy-900);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    h2 { margin: 0; color: var(--navy-950); font-size: 20px; letter-spacing: -.02em; }
+
+    .hint {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .form-body { padding: 22px 24px 24px; }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #344054;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .input-wrap { position: relative; }
+
+    .input-prefix {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      color: var(--blue-600);
+      background: #eff6ff;
+      font-size: 11px;
+      font-weight: 900;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    input {
+      width: 100%;
+      height: 52px;
+      padding: 0 14px 0 49px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+
+    input::placeholder { color: #a1acbc; }
+    input:hover { border-color: #aab8ca; }
+    input:focus { border-color: var(--blue-500); box-shadow: 0 0 0 4px rgba(59, 130, 246, .11); }
+
+    .input-note {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      color: var(--muted-light);
+      font-size: 11px;
+    }
+
+    .input-note::before { content: "i"; width: 15px; height: 15px; display: grid; place-items: center; border: 1px solid #cbd5e1; border-radius: 50%; font-size: 9px; font-weight: 800; }
+
+    .primary-button {
+      width: 100%;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 18px;
+      border: 0;
+      border-radius: 12px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--blue-600), #3752ca);
+      box-shadow: 0 12px 24px rgba(37, 99, 235, .22);
+      font-weight: 780;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, filter .15s;
+    }
+
+    .primary-button:hover { transform: translateY(-1px); box-shadow: 0 15px 28px rgba(37, 99, 235, .28); filter: brightness(1.03); }
+    .primary-button:active { transform: translateY(0); }
+    .primary-button:disabled { cursor: wait; opacity: .7; transform: none; box-shadow: none; }
+    .button-arrow { font-size: 18px; line-height: 1; }
+
+    .loading {
+      display: none;
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid #dce7ff;
+      border-radius: 12px;
+      color: var(--navy-800);
+      background: #f5f8ff;
+    }
+
+    .loading.active { display: block; }
+    .loading-row { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 750; }
+    .loading small { display: block; margin: 8px 0 0 28px; color: var(--muted); line-height: 1.45; }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      border: 2px solid #cbd8f6;
+      border-top-color: var(--blue-600);
+      border-radius: 50%;
+      animation: spin .72s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .alert {
+      display: none;
+      margin-top: 16px;
+      padding: 13px 14px;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      color: var(--danger);
+      background: var(--danger-soft);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .alert.active { display: block; }
+
+    .trust-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 17px;
+      border-top: 1px solid var(--line);
+    }
+
+    .trust-item { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 650; }
+    .trust-check { color: var(--success); font-size: 13px; font-weight: 900; }
+
+    .result-card { min-height: 536px; overflow: hidden; }
+
+    .result-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 68px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+
+    .result-title { display: flex; align-items: center; gap: 11px; }
+    .result-title-mark { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; color: var(--blue-600); background: #eaf2ff; font-size: 16px; }
+    .result-title strong { display: block; color: var(--navy-950); font-size: 14px; }
+    .result-title span { display: block; margin-top: 2px; color: var(--muted-light); font-size: 11px; }
+
+    .result-content { padding: 25px 26px 28px; }
+
+    .empty {
+      min-height: 466px;
+      display: grid;
+      place-items: center;
+      padding: 40px;
+      text-align: center;
+    }
+
+    .empty-visual {
+      width: 84px;
+      height: 84px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 20px;
+      border: 1px solid #dce6f5;
+      border-radius: 26px;
+      background: linear-gradient(145deg, #f8fbff, #eaf1fc);
+      box-shadow: inset 0 0 0 8px rgba(255, 255, 255, .55);
+      color: var(--blue-600);
+      font-size: 28px;
+    }
+
+    .empty strong { display: block; color: #334155; font-size: 16px; }
+    .empty p { max-width: 340px; margin: 9px auto 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+    .status-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .status-line h2 { font-size: 22px; }
+    .source-meta { display: flex; align-items: center; gap: 7px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .source-meta::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue-500); }
+    .badge-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      color: #475569;
+      background: #eef2f6;
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .72; }
+    .badge.completed, .badge.synced { color: var(--success); background: var(--success-soft); }
+    .badge.partial, .badge.pending { color: var(--warning); background: var(--warning-soft); }
+    .badge.failed { color: var(--danger); background: var(--danger-soft); }
+
+    .summary-panel {
+      position: relative;
+      overflow: hidden;
+      padding: 21px 22px 21px 25px;
+      border: 1px solid #dce7fa;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f7faff, #fcfdff);
+    }
+
+    .summary-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(180deg, var(--blue-500), var(--cyan-400));
+    }
+
+    .content-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+      color: #52627a;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .content-label span { color: var(--blue-500); }
+    .summary { margin: 0; color: #24324a; font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .section-card {
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+    }
+
+    .decision-list { margin: 0; padding: 0; list-style: none; }
+    .decision-list li { position: relative; margin: 0; padding: 0 0 0 20px; color: #334155; font-size: 13px; line-height: 1.55; }
+    .decision-list li + li { margin-top: 11px; }
+    .decision-list li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--success); font-weight: 900; }
+
+    .tasks { display: grid; gap: 9px; }
+
+    .task {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 11px;
+      padding: 12px;
+      border: 1px solid #e4eaf2;
+      border-radius: 13px;
+      background: var(--surface-soft);
+      transition: border-color .15s, transform .15s;
+    }
+
+    .task:hover { border-color: #c8d6ea; transform: translateY(-1px); }
+
+    .task-index {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      color: var(--blue-600);
+      background: #eaf2ff;
+      font-size: 11px;
+      font-weight: 850;
+    }
+
+    .task p { margin: 0 0 8px; color: #26354d; font-size: 13px; font-weight: 680; line-height: 1.45; }
+
+    .task-meta { display: flex; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: 10px; }
+    .task-meta span { display: inline-flex; align-items: center; gap: 5px; }
+    .task-meta span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #94a3b8; }
+    .task-meta .sync-meta::before { background: #28a978; }
+
+    .result-error-section { margin-top: 14px; border-color: #fecaca; background: var(--danger-soft); }
+
+    .result-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted-light);
+      font-size: 10px;
+    }
+
+    .time-pill { padding: 6px 9px; border-radius: 8px; color: #52627a; background: #f1f5f9; font-weight: 750; }
+    .hidden { display: none !important; }
+
+    .page-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 24px;
+      color: #8a98ab;
+      font-size: 10px;
+    }
+
+    .page-footer strong { color: #64748b; }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; gap: 24px; }
+      .hero-meta { max-width: 620px; }
+      .workspace { grid-template-columns: 1fr; }
+      .form-card { position: static; }
+      .pipeline { overflow-x: auto; justify-content: start; }
+    }
+
+    @media (max-width: 650px) {
+      .topbar-inner, .shell { width: min(100% - 24px, 1220px); }
+      .shell { padding-top: 34px; }
+      .system-status span:last-child { display: none; }
+      h1 { font-size: 40px; }
+      .lead { font-size: 15px; }
+      .hero-meta { grid-template-columns: 1fr; }
+      .meta-item { border-right: 0; border-bottom: 1px solid var(--line); }
+      .meta-item:last-child { border-bottom: 0; }
+      .result-grid { grid-template-columns: 1fr; }
+      .result-topbar, .result-content, .form-head, .form-body { padding-left: 18px; padding-right: 18px; }
+      .status-line { flex-direction: column; }
+      .badge-group { justify-content: flex-start; }
+      .page-footer { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="MinuteAI">
+        <span class="brand-mark">MA</span>
+        <span>Minute<small>AI</small></span>
+      </div>
+      <div class="system-status"><span class="status-dot"></span><span>Hệ thống sẵn sàng</span></div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">AI System Engineering · Kịch bản 3</div>
+        <h1>Biến cuộc họp thành hành động.</h1>
+        <p class="lead">Tự động tóm tắt transcript, nhận diện quyết định và chuyển các đầu việc rõ ràng đến đúng người phụ trách.</p>
+      </div>
+      <div class="hero-meta" aria-label="Thông tin hệ thống">
+        <div class="meta-item"><span>AI Engine</span><strong>Groq LLM</strong></div>
+        <div class="meta-item"><span>Gateway</span><strong>Nginx</strong></div>
+        <div class="meta-item"><span>Storage</span><strong>PostgreSQL</strong></div>
+      </div>
+    </section>
+
+    <div class="pipeline" aria-label="Luồng xử lý dữ liệu">
+      <span class="pipeline-step"><i></i>Meeting API</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step"><i></i>Groq AI</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step"><i></i>PostgreSQL</span>
+      <span class="pipeline-arrow">→</span>
+      <span class="pipeline-step"><i></i>Task API</span>
+    </div>
+
+    <div class="workspace">
+      <section class="card form-card" aria-labelledby="process-title">
+        <div class="form-head">
+          <div class="section-label">
+            <span class="section-number">01</span>
+            <h2 id="process-title">Phân tích cuộc họp</h2>
+          </div>
+          <p class="hint">Nhập mã cuộc họp đã tồn tại trong hệ thống nguồn để khởi chạy luồng AI.</p>
+        </div>
+
+        <div class="form-body">
+          <form id="process-form">
+            <label for="source-id">Mã cuộc họp</label>
+            <div class="input-wrap">
+              <span class="input-prefix">ID</span>
+              <input id="source-id" name="source_id" placeholder="meeting-001" maxlength="120" autocomplete="off" spellcheck="false" required>
+            </div>
+            <div class="input-note">Mã phải tồn tại trong bảng meetings</div>
+            <button id="submit-button" class="primary-button" type="submit">
+              <span id="button-label">Phân tích biên bản</span>
+              <span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+          </form>
+
+          <div id="loading" class="loading" role="status" aria-live="polite">
+            <div class="loading-row"><span class="spinner"></span><span>Đang xử lý biên bản</span></div>
+            <small>Hệ thống đang lấy transcript, phân tích nội dung và đồng bộ công việc.</small>
+          </div>
+          <div id="error" class="alert" role="alert"></div>
+
+          <div class="trust-row" aria-label="Đặc điểm xử lý">
+            <div class="trust-item"><span class="trust-check">✓</span>Không tạo task trùng</div>
+            <div class="trust-item"><span class="trust-check">✓</span>Lưu kết quả tự động</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card result-card" aria-labelledby="result-panel-title">
+        <div class="result-topbar">
+          <div class="result-title">
+            <span class="result-title-mark">✦</span>
+            <div><strong id="result-panel-title">Không gian kết quả</strong><span>AI-generated meeting intelligence</span></div>
+          </div>
+          <span class="badge">Live</span>
+        </div>
+
+        <div class="result-content">
+          <div id="empty" class="empty">
+            <div>
+              <div class="empty-visual">✦</div>
+              <strong>Sẵn sàng phân tích</strong>
+              <p>Nhập mã cuộc họp để nhận bản tóm tắt, các quyết định và danh sách công việc được chuẩn hóa.</p>
+            </div>
+          </div>
+
+          <div id="result" class="hidden">
+            <div class="status-line">
+              <div>
+                <h2>Kết quả phân tích</h2>
+                <span id="source-label" class="source-meta"></span>
+              </div>
+              <div class="badge-group">
+                <span id="status-badge" class="badge"></span>
+                <span id="sync-badge" class="badge"></span>
+              </div>
+            </div>
+
+            <section class="summary-panel">
+              <h3 class="content-label"><span>01</span>Tóm tắt điều hành</h3>
+              <p id="summary" class="summary"></p>
+            </section>
+
+            <div class="result-grid">
+              <section class="section-card">
+                <h3 class="content-label"><span>02</span>Quyết định</h3>
+                <ul id="decisions" class="decision-list"></ul>
+              </section>
+
+              <section class="section-card">
+                <h3 class="content-label"><span>03</span>Công việc cần thực hiện</h3>
+                <div id="tasks" class="tasks"></div>
+              </section>
+            </div>
+
+            <section id="result-error-section" class="section-card result-error-section hidden">
+              <h3 class="content-label">Lỗi đồng bộ</h3>
+              <p id="result-error" class="summary"></p>
+            </section>
+
+            <div class="result-footer">
+              <span>Kết quả được lưu tự động vào PostgreSQL</span>
+              <span class="time-pill">Xử lý trong <span id="processing-time"></span> ms</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="page-footer">
+      <span><strong>MinuteAI</strong> · Trợ lý xử lý biên bản cuộc họp</span>
+      <span>FastAPI · Nginx · PostgreSQL · Supabase</span>
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById('process-form');
+    const input = document.getElementById('source-id');
+    const button = document.getElementById('submit-button');
+    const buttonLabel = document.getElementById('button-label');
+    const loading = document.getElementById('loading');
+    const errorBox = document.getElementById('error');
+    const empty = document.getElementById('empty');
+    const result = document.getElementById('result');
+
+    const statusLabels = {
+      completed: 'Đã hoàn tất',
+      failed: 'Thất bại',
+      processing: 'Đang xử lý',
+      synced: 'Đã đồng bộ',
+      partial: 'Đồng bộ một phần',
+      pending: 'Đang chờ'
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const sourceId = input.value.trim();
+      if (!sourceId) return;
+
+      setBusy(true);
+      showError('');
+
+      try {
+        const response = await fetch('/api/process', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({source_id: sourceId})
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || `Yêu cầu thất bại (HTTP ${response.status})`);
+        renderResult(payload);
+      } catch (error) {
+        showError(error.message || 'Không thể xử lý cuộc họp');
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    function setBusy(isBusy) {
+      button.disabled = isBusy;
+      buttonLabel.textContent = isBusy ? 'Đang phân tích...' : 'Phân tích biên bản';
+      loading.classList.toggle('active', isBusy);
+      input.setAttribute('aria-busy', String(isBusy));
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.toggle('active', Boolean(message));
+    }
+
+    function badge(element, value) {
+      element.textContent = statusLabels[value] || value || 'Không xác định';
+      element.className = `badge ${value || ''}`;
+    }
+
+    function renderResult(data) {
+      empty.classList.add('hidden');
+      result.classList.remove('hidden');
+      document.getElementById('source-label').textContent = `Mã cuộc họp · ${data.source_id}`;
+      badge(document.getElementById('status-badge'), data.status);
+      badge(document.getElementById('sync-badge'), data.sync_status);
+      document.getElementById('summary').textContent = data.summary || 'Không có tóm tắt.';
+      document.getElementById('processing-time').textContent = data.processing_time_ms ?? '—';
+
+      const decisions = document.getElementById('decisions');
+      decisions.replaceChildren();
+      (data.decisions?.length ? data.decisions : ['Không có quyết định được ghi nhận.']).forEach((decision) => {
+        const item = document.createElement('li');
+        item.textContent = decision;
+        decisions.appendChild(item);
+      });
+
+      const tasks = document.getElementById('tasks');
+      tasks.replaceChildren();
+
+      if (!data.action_items?.length) {
+        const message = document.createElement('p');
+        message.className = 'summary';
+        message.textContent = 'Không có action item.';
+        tasks.appendChild(message);
+      } else {
+        data.action_items.forEach((task, index) => {
+          const wrapper = document.createElement('article');
+          wrapper.className = 'task';
+
+          const taskIndex = document.createElement('span');
+          taskIndex.className = 'task-index';
+          taskIndex.textContent = String(index + 1).padStart(2, '0');
+
+          const taskBody = document.createElement('div');
+          const description = document.createElement('p');
+          description.textContent = task.description;
+
+          const meta = document.createElement('div');
+          meta.className = 'task-meta';
+          const assignee = document.createElement('span');
+          assignee.textContent = `Phụ trách: ${task.assignee}`;
+          const sync = document.createElement('span');
+          sync.className = 'sync-meta';
+          sync.textContent = statusLabels[task.sync_status] || task.sync_status || 'Đang chờ';
+
+          meta.append(assignee, sync);
+          taskBody.append(description, meta);
+          wrapper.append(taskIndex, taskBody);
+          tasks.appendChild(wrapper);
+        });
+      }
+
+      const errorSection = document.getElementById('result-error-section');
+      document.getElementById('result-error').textContent = data.error || '';
+      errorSection.classList.toggle('hidden', !data.error);
+    }
+  </script>
+</body>
+</html>
